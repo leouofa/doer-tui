@@ -13,13 +13,9 @@ fn parse_checklist_line(line: &str) -> Option<(String, bool, String)> {
     let trimmed_start = line.trim_start();
     let indent = &line[..(line.len() - trimmed_start.len())];
 
-    let rest = if let Some(stripped) = trimmed_start.strip_prefix("- ") {
-        stripped
-    } else if let Some(stripped) = trimmed_start.strip_prefix("* ") {
-        stripped
-    } else {
-        return None;
-    };
+    let rest = trimmed_start
+        .strip_prefix("- ")
+        .or_else(|| trimmed_start.strip_prefix("* "))?;
 
     if !rest.starts_with('[') || rest.len() < 3 {
         return None;
@@ -37,11 +33,7 @@ fn parse_checklist_line(line: &str) -> Option<(String, bool, String)> {
     }
 
     let text_part = &rest[3..];
-    let task_text = if text_part.starts_with(' ') {
-        &text_part[1..]
-    } else {
-        text_part
-    };
+    let task_text = text_part.strip_prefix(' ').unwrap_or(text_part);
 
     Some((indent.to_string(), completed, task_text.to_string()))
 }
@@ -173,8 +165,8 @@ pub fn append_to_checklist(
         if let Some(idx) = header_idx {
             // Find insertion point before next heading
             let mut insert_idx = lines.len();
-            for i in (idx + 1)..lines.len() {
-                let trimmed = lines[i].trim();
+            for (i, line) in lines.iter().enumerate().skip(idx + 1) {
+                let trimmed = line.trim();
                 if trimmed.starts_with('#') {
                     insert_idx = i;
                     break;
