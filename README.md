@@ -56,7 +56,41 @@ A fast, keyboard-driven terminal user interface (TUI) for the [Doer](https://git
 > [!NOTE]
 > `doer-tui` connects to a running [Doer](https://github.com/leouofa/doer) backend instance (defaults to `http://localhost:3000` or `DOER_REMOTE_URL`).
 
-### Install via Cargo (crates.io)
+### Installation on macOS
+
+#### Quick Install (One-Liner)
+
+Download the pre-compiled Apple Silicon (arm64) release binary directly from GitHub Releases into `~/.local/bin`:
+
+```bash
+mkdir -p ~/.local/bin && \
+curl -fsSL https://github.com/leouofa/doer-tui/releases/download/v1.1.1/doer-tui -o ~/.local/bin/doer-tui && \
+chmod +x ~/.local/bin/doer-tui
+```
+
+> [!TIP]
+> **PATH Setup**: Ensure `~/.local/bin` is in your `$PATH`. If not, add the following to your `~/.zshrc` or `~/.bash_profile`:
+> ```bash
+> export PATH="$HOME/.local/bin:$PATH"
+> ```
+
+> [!NOTE]
+> **macOS Gatekeeper Note**: If macOS displays a security prompt blocking execution of an unnotarized binary, clear the quarantine attribute:
+> ```bash
+> xattr -d com.apple.quarantine ~/.local/bin/doer-tui
+> ```
+
+#### Building from Source
+
+Alternatively, compile from source using Cargo:
+
+```bash
+git clone https://github.com/leouofa/doer-tui.git
+cd doer-tui
+cargo build --release
+```
+
+#### Install via Cargo (crates.io)
 
 ```bash
 cargo install the-doer-tui
