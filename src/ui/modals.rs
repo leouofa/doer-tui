@@ -103,39 +103,6 @@ fn modal_block(title: &str, border_color: ratatui::style::Color) -> Block<'_> {
         .style(Style::default().bg(BG_DARK))
 }
 
-fn mode_badge(input: &TextInput) -> Span<'static> {
-    match (input.mode, input.pending) {
-        (InputMode::Insert, _) => Span::styled(
-            " [INSERT] ",
-            Style::default()
-                .fg(BG_DARK)
-                .bg(ACCENT_GREEN)
-                .add_modifier(Modifier::BOLD),
-        ),
-        (InputMode::Normal, PendingOp::Delete) => Span::styled(
-            " [NORMAL · d] ",
-            Style::default()
-                .fg(BG_DARK)
-                .bg(ACCENT_RED)
-                .add_modifier(Modifier::BOLD),
-        ),
-        (InputMode::Normal, PendingOp::Replace) => Span::styled(
-            " [NORMAL · r] ",
-            Style::default()
-                .fg(BG_DARK)
-                .bg(ACCENT_RED)
-                .add_modifier(Modifier::BOLD),
-        ),
-        (InputMode::Normal, PendingOp::None) => Span::styled(
-            " [NORMAL] ",
-            Style::default()
-                .fg(BG_DARK)
-                .bg(ACCENT_MAGENTA)
-                .add_modifier(Modifier::BOLD),
-        ),
-    }
-}
-
 fn render_input_spans<'a>(
     prefix: &'a str,
     prefix_style: Style,
@@ -286,15 +253,10 @@ fn render_host_switcher(
     ));
 
     lines.push(Line::from(""));
-    let mut hint_spans = vec![Span::styled(
+    lines.push(Line::from(Span::styled(
         "Keys: ↑/↓: preset | Tab: custom | Enter: apply | Esc: close",
         Style::default().fg(FG_MUTED),
-    )];
-    if entering_custom {
-        hint_spans.push(Span::raw(" "));
-        hint_spans.push(mode_badge(custom_input));
-    }
-    lines.push(Line::from(hint_spans));
+    )));
 
     f.render_widget(Paragraph::new(lines).style(Style::default().bg(BG_DARK)), inner);
 }
@@ -308,10 +270,7 @@ fn render_search(f: &mut Frame, input: &TextInput) {
     f.render_widget(block, area);
 
     let lines = vec![
-        Line::from(vec![
-            Span::styled("Filter query: ", Style::default().fg(FG_SECONDARY)),
-            mode_badge(input),
-        ]),
+        Line::from(Span::styled("Filter query:", Style::default().fg(FG_SECONDARY))),
         render_input_spans(
             " / ",
             Style::default().fg(ACCENT_CYAN).add_modifier(Modifier::BOLD),
@@ -358,12 +317,6 @@ fn render_quick_add(
         Style::default().fg(FG_SECONDARY)
     };
 
-    let active_input = if focus_section {
-        section_input
-    } else {
-        task_input
-    };
-
     let lines = vec![
         Line::from(Span::styled("Task description:", task_style)),
         render_input_spans(
@@ -383,13 +336,10 @@ fn render_quick_add(
             focus_section,
         ),
         Line::from(""),
-        Line::from(vec![
-            Span::styled(
-                "Tab: switch | Enter: append | Esc: Normal / close ",
-                Style::default().fg(FG_MUTED),
-            ),
-            mode_badge(active_input),
-        ]),
+        Line::from(Span::styled(
+            "Tab: switch | Enter: append | Esc: Normal / close",
+            Style::default().fg(FG_MUTED),
+        )),
     ];
 
     f.render_widget(Paragraph::new(lines).style(Style::default().bg(BG_DARK)), inner);
@@ -430,8 +380,6 @@ fn render_project_form(
         Style::default().fg(FG_SECONDARY)
     };
 
-    let active_input = if focus_desc { desc } else { name };
-
     let lines = vec![
         Line::from(Span::styled("Project Name:", name_style)),
         render_input_spans(
@@ -455,13 +403,10 @@ fn render_project_form(
             focus_desc,
         ),
         Line::from(""),
-        Line::from(vec![
-            Span::styled(
-                "Tab: switch | Enter: save | Esc: Normal / close ",
-                Style::default().fg(FG_MUTED),
-            ),
-            mode_badge(active_input),
-        ]),
+        Line::from(Span::styled(
+            "Tab: switch | Enter: save | Esc: Normal / close",
+            Style::default().fg(FG_MUTED),
+        )),
     ];
 
     f.render_widget(Paragraph::new(lines).style(Style::default().bg(BG_DARK)), inner);
@@ -520,15 +465,6 @@ fn render_todo_list_form(
         "None".to_string()
     };
 
-    let mut footer_spans = vec![Span::styled(
-        "Tab: switch | Enter: save | Esc: Normal / close",
-        Style::default().fg(FG_MUTED),
-    )];
-    if focus_field == 0 {
-        footer_spans.push(Span::raw(" "));
-        footer_spans.push(mode_badge(title_input));
-    }
-
     let lines = vec![
         Line::from(Span::styled("Title:", title_style)),
         render_input_spans(
@@ -562,7 +498,10 @@ fn render_todo_list_form(
             },
         )]),
         Line::from(""),
-        Line::from(footer_spans),
+        Line::from(Span::styled(
+            "Tab: switch | Enter: save | Esc: Normal / close",
+            Style::default().fg(FG_MUTED),
+        )),
     ];
 
     f.render_widget(Paragraph::new(lines).style(Style::default().bg(BG_DARK)), inner);
@@ -615,15 +554,12 @@ fn render_attachments(
 
     if let Some(upload_path) = upload_input {
         let lines = vec![
-            Line::from(vec![
-                Span::styled(
-                    "Upload File to Current Todo List: ",
-                    Style::default()
-                        .fg(ACCENT_BLUE)
-                        .add_modifier(Modifier::BOLD),
-                ),
-                mode_badge(upload_path),
-            ]),
+            Line::from(Span::styled(
+                "Upload File to Current Todo List:",
+                Style::default()
+                    .fg(ACCENT_BLUE)
+                    .add_modifier(Modifier::BOLD),
+            )),
             Line::from(""),
             render_input_spans(
                 "Path: ",
@@ -644,15 +580,12 @@ fn render_attachments(
 
     if let Some(dest_path) = dest_input {
         let lines = vec![
-            Line::from(vec![
-                Span::styled(
-                    "Save Attachment to Disk: ",
-                    Style::default()
-                        .fg(ACCENT_GREEN)
-                        .add_modifier(Modifier::BOLD),
-                ),
-                mode_badge(dest_path),
-            ]),
+            Line::from(Span::styled(
+                "Save Attachment to Disk:",
+                Style::default()
+                    .fg(ACCENT_GREEN)
+                    .add_modifier(Modifier::BOLD),
+            )),
             Line::from(""),
             render_input_spans(
                 "Destination: ",
