@@ -1,6 +1,6 @@
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Paragraph, Wrap},
     Frame,
@@ -9,27 +9,33 @@ use ratatui::{
 use crate::app::{App, Pane};
 use crate::checklist::ChecklistItem;
 use crate::format::datetime_compact;
+use crate::ui::theme::{
+    ACCENT_BLUE, ACCENT_CYAN, ACCENT_GREEN, ACCENT_MAGENTA, ACCENT_YELLOW, BG_HIGHLIGHT, BG_MAIN,
+    FG_MUTED, FG_PRIMARY, FG_SECONDARY,
+};
 
 pub fn render(f: &mut Frame, app: &App, area: Rect) {
     let is_focused = app.focused_pane == Pane::Detail;
-    let border_color = if is_focused {
-        Color::Cyan
+    let border_color = if is_focused { ACCENT_BLUE } else { FG_MUTED };
+    let border_type = if is_focused {
+        BorderType::Thick
     } else {
-        Color::DarkGray
+        BorderType::Plain
     };
 
     let title_style = if is_focused {
         Style::default()
-            .fg(Color::Cyan)
+            .fg(ACCENT_BLUE)
             .add_modifier(Modifier::BOLD)
     } else {
-        Style::default().fg(Color::Gray)
+        Style::default().fg(FG_SECONDARY)
     };
 
     let block = Block::default()
         .borders(Borders::ALL)
-        .border_type(BorderType::Rounded)
+        .border_type(border_type)
         .border_style(Style::default().fg(border_color))
+        .style(Style::default().bg(BG_MAIN))
         .title(Span::styled(" [3] Detail & Checklist ", title_style));
 
     let inner = block.inner(area);
@@ -40,7 +46,7 @@ pub fn render(f: &mut Frame, app: &App, area: Rect) {
         None => {
             let empty = Paragraph::new(Line::from(Span::styled(
                 "No todo list selected",
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(FG_MUTED),
             )));
             f.render_widget(empty, inner);
             return;
@@ -69,13 +75,13 @@ pub fn render(f: &mut Frame, app: &App, area: Rect) {
         Span::styled(
             &detail.title,
             Style::default()
-                .fg(Color::Yellow)
+                .fg(ACCENT_YELLOW)
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(
             star,
             Style::default()
-                .fg(Color::LightYellow)
+                .fg(ACCENT_YELLOW)
                 .add_modifier(Modifier::BOLD),
         ),
     ]));
@@ -87,18 +93,18 @@ pub fn render(f: &mut Frame, app: &App, area: Rect) {
         .unwrap_or_else(|| "unknown".into());
 
     let att_text = if detail.attachments_count > 0 {
-        format!(" · 📎 {} files ('A' to view)", detail.attachments_count)
+        format!(" · \u{f0c6} {} files ('A' to view)", detail.attachments_count)
     } else {
-        " · 📎 0 files ('A' to attach)".to_string()
+        " · \u{f0c6} 0 files ('A' to attach)".to_string()
     };
 
     meta_lines.push(Line::from(vec![
         Span::styled(
             format!("Project: {}", proj_name),
-            Style::default().fg(Color::Magenta),
+            Style::default().fg(ACCENT_MAGENTA),
         ),
-        Span::styled(format!(" · Updated: {}", updated), Style::default().fg(Color::DarkGray)),
-        Span::styled(att_text, Style::default().fg(Color::Blue)),
+        Span::styled(format!(" · Updated: {}", updated), Style::default().fg(FG_MUTED)),
+        Span::styled(att_text, Style::default().fg(ACCENT_BLUE)),
     ]));
 
     f.render_widget(Paragraph::new(meta_lines).wrap(Wrap { trim: false }), chunks[0]);
@@ -106,7 +112,7 @@ pub fn render(f: &mut Frame, app: &App, area: Rect) {
     // Divider
     let divider = Paragraph::new(Line::from(Span::styled(
         "─".repeat(chunks[1].width as usize),
-        Style::default().fg(Color::DarkGray),
+        Style::default().fg(FG_MUTED),
     )));
     f.render_widget(divider, chunks[1]);
 
@@ -135,7 +141,7 @@ fn render_markdown_body<'a>(
     if text.trim().is_empty() {
         return vec![Line::from(Span::styled(
             "(empty list body — press 'a' to add a task, 'E' to edit in $EDITOR)",
-            Style::default().fg(Color::DarkGray),
+            Style::default().fg(FG_MUTED),
         ))];
     }
 
@@ -151,7 +157,7 @@ fn render_markdown_body<'a>(
             in_code_block = !in_code_block;
             out.push(Line::from(Span::styled(
                 raw_line,
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(FG_MUTED),
             )));
             continue;
         }
@@ -159,7 +165,7 @@ fn render_markdown_body<'a>(
         if in_code_block {
             out.push(Line::from(Span::styled(
                 format!("  {}", raw_line),
-                Style::default().fg(Color::Green),
+                Style::default().fg(ACCENT_GREEN),
             )));
             continue;
         }
@@ -177,37 +183,37 @@ fn render_markdown_body<'a>(
                 Span::styled(
                     "[x] ",
                     Style::default()
-                        .fg(Color::Green)
+                        .fg(ACCENT_GREEN)
                         .add_modifier(Modifier::BOLD),
                 )
             } else {
                 Span::styled(
                     "[ ] ",
                     Style::default()
-                        .fg(Color::Yellow)
+                        .fg(ACCENT_YELLOW)
                         .add_modifier(Modifier::BOLD),
                 )
             };
 
             let text_style = if is_selected_item && pane_focused {
                 Style::default()
-                    .fg(Color::White)
-                    .bg(Color::DarkGray)
+                    .fg(FG_PRIMARY)
+                    .bg(BG_HIGHLIGHT)
                     .add_modifier(Modifier::BOLD)
             } else if item.completed {
                 Style::default()
-                    .fg(Color::DarkGray)
+                    .fg(FG_MUTED)
                     .add_modifier(Modifier::CROSSED_OUT)
             } else {
-                Style::default().fg(Color::White)
+                Style::default().fg(FG_PRIMARY)
             };
 
             let cursor_style = if is_selected_item && pane_focused {
                 Style::default()
-                    .fg(Color::Yellow)
+                    .fg(ACCENT_YELLOW)
                     .add_modifier(Modifier::BOLD)
             } else {
-                Style::default().fg(Color::DarkGray)
+                Style::default().fg(FG_MUTED)
             };
 
             let line = Line::from(vec![
@@ -226,32 +232,32 @@ fn render_markdown_body<'a>(
             out.push(Line::from(Span::styled(
                 raw_line,
                 Style::default()
-                    .fg(Color::Cyan)
+                    .fg(ACCENT_BLUE)
                     .add_modifier(Modifier::BOLD),
             )));
         } else if trimmed.starts_with("## ") {
             out.push(Line::from(Span::styled(
                 raw_line,
                 Style::default()
-                    .fg(Color::LightCyan)
+                    .fg(ACCENT_CYAN)
                     .add_modifier(Modifier::BOLD),
             )));
         } else if trimmed.starts_with("### ") {
             out.push(Line::from(Span::styled(
                 raw_line,
                 Style::default()
-                    .fg(Color::White)
+                    .fg(FG_PRIMARY)
                     .add_modifier(Modifier::BOLD),
             )));
         } else if trimmed.starts_with('>') {
             out.push(Line::from(Span::styled(
                 raw_line,
-                Style::default().fg(Color::LightBlue),
+                Style::default().fg(ACCENT_MAGENTA),
             )));
         } else {
             out.push(Line::from(Span::styled(
                 raw_line,
-                Style::default().fg(Color::White),
+                Style::default().fg(FG_PRIMARY),
             )));
         }
     }
