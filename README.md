@@ -64,7 +64,7 @@ Download the pre-compiled Apple Silicon (arm64) release binary directly from Git
 
 ```bash
 mkdir -p ~/.local/bin && \
-curl -fsSL https://github.com/leouofa/doer-tui/releases/download/v1.2.0/doer-tui -o ~/.local/bin/doer-tui && \
+curl -fsSL https://github.com/leouofa/doer-tui/releases/download/v1.3.0/doer-tui -o ~/.local/bin/doer-tui && \
 chmod +x ~/.local/bin/doer-tui
 ```
 
