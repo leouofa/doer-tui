@@ -1,11 +1,8 @@
 use std::io;
 use std::time::Duration;
 
-use crossterm::{
-    event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyEventKind},
-    execute,
-    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
-};
+use crossterm::event::{self, Event, KeyEventKind};
+use crossterm::{execute, terminal};
 use ratatui::{backend::CrosstermBackend, Terminal};
 
 use doer_tui::app::App;
@@ -17,9 +14,9 @@ fn main() -> anyhow::Result<()> {
     let mut app = App::new(config);
 
     // Terminal setup
-    enable_raw_mode()?;
+    terminal::enable_raw_mode()?;
     let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
+    execute!(stdout, terminal::EnterAlternateScreen)?;
 
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
@@ -27,11 +24,11 @@ fn main() -> anyhow::Result<()> {
     let result = run_app(&mut terminal, &mut app);
 
     // Always restore terminal state
-    disable_raw_mode()?;
+    terminal::disable_raw_mode()?;
     execute!(
         terminal.backend_mut(),
-        LeaveAlternateScreen,
-        DisableMouseCapture
+        terminal::LeaveAlternateScreen,
+        crossterm::event::DisableMouseCapture
     )?;
     terminal.show_cursor()?;
 
@@ -43,17 +40,30 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
+fn handle_term_event(event: Event, app: &mut App) -> bool {
+    match event {
+        Event::Key(key) if key.kind == KeyEventKind::Press => {
+            app.handle_key(key.code);
+            true
+        }
+        Event::Resize(_, _) => true,
+        _ => false,
+    }
+}
+
 fn run_app(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
     app: &mut App,
 ) -> anyhow::Result<()> {
+    let mut needs_redraw = true;
+
     loop {
         // Handle pending external editor request
         if let Some((_, path)) = &app.pending_editor {
             let path_clone = path.clone();
-            // Suspend TUI
-            disable_raw_mode()?;
-            execute!(terminal.backend_mut(), LeaveAlternateScreen, DisableMouseCapture)?;
+
+            terminal::disable_raw_mode()?;
+            execute!(terminal.backend_mut(), terminal::LeaveAlternateScreen)?;
             terminal.show_cursor()?;
 
             let editor = std::env::var("EDITOR")
@@ -62,25 +72,35 @@ fn run_app(
 
             let _ = std::process::Command::new(editor).arg(&path_clone).status();
 
-            // Resume TUI
-            enable_raw_mode()?;
-            execute!(io::stdout(), EnterAlternateScreen, EnableMouseCapture)?;
+            terminal::enable_raw_mode()?;
+            execute!(io::stdout(), terminal::EnterAlternateScreen)?;
             terminal.clear()?;
 
             app.complete_external_editor()?;
+            needs_redraw = true;
         }
 
-        terminal.draw(|f| ui::render(f, app))?;
+        if needs_redraw {
+            terminal.draw(|f| ui::render(f, app))?;
+            needs_redraw = false;
+        }
 
         if app.should_quit {
             return Ok(());
         }
 
-        if event::poll(Duration::from_millis(100))? {
-            if let Event::Key(key) = event::read()? {
-                if key.kind == KeyEventKind::Press {
-                    app.handle_key(key.code);
-                }
+        // Block until an event arrives (0% CPU when idle).
+        if handle_term_event(event::read()?, app) {
+            needs_redraw = true;
+        }
+
+        // Drain any immediately queued events so rapid key repeats or resize
+        // bursts coalesce into a single render pass.
+        while !app.should_quit && app.pending_editor.is_none()
+            && event::poll(Duration::ZERO)?
+        {
+            if handle_term_event(event::read()?, app) {
+                needs_redraw = true;
             }
         }
     }
