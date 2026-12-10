@@ -77,6 +77,9 @@ chmod +x ~/.local/bin/doer-tui
 > [!NOTE]
 > **macOS Gatekeeper Note**: If macOS displays a security prompt blocking execution of an unnotarized binary, clear the quarantine attribute:
 > ```bash
+> # macOS 15 (Sequoia) and later uses com.apple.provenance instead:
+> xattr -d com.apple.provenance ~/.local/bin/doer-tui
+> # On older macOS versions:
 > xattr -d com.apple.quarantine ~/.local/bin/doer-tui
 > ```
 
